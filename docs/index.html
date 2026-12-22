@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>E-commerce Database Design · Lucas Le</title>
+<meta name="description" content="An 18-table MySQL database for a three-channel retailer: 3NF design from five departments' requirements, 9 analytical SQL queries, indexing and role-based access with masked card and cost data.">
+<meta property="og:title" content="E-commerce Database Design · Lucas Le">
+<meta property="og:description" content="From siloed spreadsheets to a governed, 18-table MySQL database: data modelling, SQL analytics and GDPR / PCI-DSS by design.">
+<meta property="og:image" content="https://lucasle68-git.github.io/ecommerce-database-design/images/erd_core.png">
+<style>
+  :root {
+    --ink: #1F2937; --muted: #5B6472; --accent: #3A56C5; --navy: #1B2547;
+    --bg: #F3F4F8; --card: #FFFFFF; --line: #E1E4EC; --risk: #B4400B; --ok: #0F7A4A;
+    --soft: #9FB0E8;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 16px/1.6 "Segoe UI", system-ui, -apple-system, Helvetica, Arial, sans-serif; }
+  a { color: var(--accent); }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 16px; }
+  header { background: var(--navy); color: #fff; padding: 56px 0 48px; }
+  header .eyebrow { text-transform: uppercase; letter-spacing: .08em; font-size: 13px; opacity: .75; margin: 0 0 8px; }
+  header h1 { font-size: clamp(26px, 4vw, 40px); line-height: 1.2; margin: 0 0 14px; max-width: 860px; }
+  header p.lead { font-size: 18px; max-width: 780px; margin: 0 0 24px; opacity: .9; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 10px; }
+  .btn { display: inline-block; padding: 10px 16px; border-radius: 6px; text-decoration: none; font-weight: 600; font-size: 15px; }
+  .btn.primary { background: #fff; color: var(--navy); }
+  .btn.ghost { border: 1px solid rgba(255,255,255,.5); color: #fff; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: -28px auto 0; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 16px; }
+  .stat b { display: block; font-size: 26px; color: var(--accent); line-height: 1.2; }
+  .stat span { color: var(--muted); font-size: 14px; }
+  section { padding: 44px 0 8px; }
+  h2 { font-size: 24px; margin: 0 0 6px; }
+  .sub { color: var(--muted); margin: 0 0 20px; }
+  .answer { background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 8px; padding: 18px 20px; }
+  .answer p { margin: 0 0 8px; }
+  .answer p:last-child { margin: 0; }
+  .note { font-size: 14px; color: var(--muted); margin: 10px 0 0; }
+  table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); font-size: 14.5px; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { background: #ECEFF8; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+  tr:last-child td { border-bottom: 0; }
+  td b { color: var(--accent); }
+  .scroll { overflow-x: auto; }
+  ul.points { padding-left: 20px; margin: 16px 0 0; }
+  ul.points li { margin-bottom: 8px; }
+  code { background: #ECEFF8; padding: 1px 6px; border-radius: 4px; font-size: 14px; }
+  pre { margin: 0; background: #0F1530; color: #DCE3FF; padding: 18px 20px; overflow-x: auto; font: 13.5px/1.6 ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+  pre .c { color: #7F8DB8; }
+  pre .k { color: #8FB0FF; }
+
+  /* story section */
+  .story { background: var(--navy); color: #E4E8F5; padding: 56px 0 24px; margin-top: 44px; }
+  .story h2 { color: #fff; font-size: clamp(26px, 3.4vw, 34px); margin: 0 0 10px; }
+  .story-eyebrow { text-transform: uppercase; letter-spacing: .14em; font-size: 13px; color: var(--soft); margin: 0 0 6px; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+  .story-arc { margin: 0 0 8px; color: var(--soft); font-size: 15px; }
+  .story-arc span { color: #fff; font-weight: 600; }
+  .story-row { display: grid; grid-template-columns: 5fr 7fr; gap: 40px; align-items: start; padding: 40px 0; border-top: 1px solid rgba(255,255,255,.15); }
+  .story-row:first-of-type { margin-top: 24px; }
+  .story-tag { font-size: 12px; text-transform: uppercase; letter-spacing: .1em; color: var(--soft); margin: 0 0 4px; }
+  .story-text h3 { color: #fff; font-size: 24px; line-height: 1.25; margin: 0 0 12px; }
+  .story-text p { margin: 0 0 14px; line-height: 1.7; }
+  .insights { list-style: none; padding: 0; margin: 0 0 14px; }
+  .insights li { position: relative; padding: 0 0 10px 20px; font-size: 15px; line-height: 1.6; }
+  .insights li::before { content: ""; position: absolute; left: 2px; top: 9px; width: 8px; height: 8px; border-radius: 2px; background: #7C9BFF; }
+  .insights b { color: #fff; }
+  .story-text p.next { color: var(--soft); font-style: italic; font-size: 15px; margin: 4px 0 0; }
+  .story-fig { margin: 0; border: 1px solid rgba(255,255,255,.2); background: #fff; color: var(--ink); position: sticky; top: 20px; }
+  .story-fig img { display: block; width: 100%; height: auto; }
+  .story-fig a:hover img { opacity: .92; }
+  .story-fig figcaption { background: var(--navy); color: #E4E8F5; border-top: 1px solid rgba(255,255,255,.2); padding: 12px 16px; font-size: 13px; letter-spacing: .12em; text-transform: uppercase; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+  .story-fig table { border: 0; font-size: 13.5px; }
+  .story-fig .stack img + img { border-top: 1px solid var(--line); }
+  .story-text code { background: rgba(255,255,255,.12); color: #fff; }
+  .yes { color: var(--ok); font-weight: 600; }
+  .mask { color: #A16207; font-weight: 600; }
+  .no { color: #9AA1AD; }
+  .bad { color: var(--risk); font-weight: 600; }
+
+  footer { margin-top: 48px; padding: 28px 0 40px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+  @media (max-width: 860px) {
+    .story-row { grid-template-columns: 1fr; gap: 20px; }
+    .story-fig { position: static; }
+  }
+  @media (max-width: 720px) {
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    header { padding: 40px 0 44px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <p class="eyebrow">Portfolio project · MySQL · Data modelling · Data governance</p>
+    <h1>From siloed spreadsheets to a governed retail database</h1>
+    <p class="lead">A men's grooming retailer ran its online shop, subscription boxes and loyalty programme on separate tools. I audited its data problems, then designed and built one 18-table MySQL database that answers business questions in SQL and protects card and cost data by design.</p>
+    <div class="buttons">
+      <a class="btn primary" href="https://github.com/lucasle68-git/ecommerce-database-design">View the code on GitHub</a>
+      <a class="btn ghost" href="https://github.com/lucasle68-git/ecommerce-database-design/blob/main/sql/02_analytical_queries.sql">The 9 SQL queries</a>
+      <a class="btn ghost" href="https://github.com/lucasle68-git/ecommerce-database-design/blob/main/docs/data_dictionary.md">Data dictionary</a>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="stats">
+    <div class="stat"><b>18</b><span>tables in Third Normal Form</span></div>
+    <div class="stat"><b>9</b><span>business questions answered in SQL</span></div>
+    <div class="stat"><b>5</b><span>department roles with least-privilege access</span></div>
+    <div class="stat"><b>6 / 6</b><span>integrity and security tests passed</span></div>
+  </div>
+
+  <section>
+    <h2>The answer</h2>
+    <p class="sub">What the business needed, and what I delivered.</p>
+    <div class="answer">
+      <p><b>Problem:</b> customer data was split across three channels, the same details were stored in several places, and every member of a 15-person team could see card and cost data. That meant slow reporting, inconsistent records and real GDPR and PCI-DSS risk.</p>
+      <p><b>Solution:</b> one normalised database designed with the five department heads, with nine ready-to-run analytical queries, composite indexes on the busiest joins, and role-based access with masked views. Card numbers are hidden from 4 of 5 department heads and cost prices from 3.</p>
+    </div>
+  </section>
+</div>
+
+<section class="story">
+  <div class="wrap">
+    <p class="story-eyebrow">Inside the project</p>
+    <h2>Five steps, one story</h2>
+    <p class="story-arc"><span>Find the problems</span> → <span>Design</span> → <span>Enforce the rules</span> → <span>Answer questions</span> → <span>Protect and prove</span></p>
+
+    <article class="story-row">
+      <div class="story-text">
+        <p class="story-tag">1 of 5 · The audit</p>
+        <h3>What was wrong with the data?</h3>
+        <p>Before designing anything, I audited the business against the DAMA-DMBOK framework. The problems were not about missing tools; they were about structure and control. Three channels each kept their own version of the customer, and nobody had decided who should see what.</p>
+        <ul class="insights">
+          <li><b>Data silos:</b> subscription orders were mixed with one-off purchases with no type flag, so a simple renewal rate meant scanning everything.</li>
+          <li><b>Update anomalies:</b> customer addresses were copied across tables, so one change of address needed several updates that could fail halfway.</li>
+          <li><b>Compliance risk:</b> no record of marketing consent per channel (GDPR), and card data stored for subscriptions with no access limits (PCI-DSS).</li>
+          <li><b>Weak governance:</b> with 15 staff covering several roles, warehouse staff could see payment data, and data rules were set without input from the people who use the data.</li>
+        </ul>
+        <p class="next">→ Each finding became a design requirement. Step 2 shows how the database answers them.</p>
+      </div>
+      <figure class="story-fig">
+        <div class="scroll">
+        <table>
+          <thead><tr><th>Audit finding</th><th>Design response</th></tr></thead>
+          <tbody>
+            <tr><td><span class="bad">Channels mixed in one table</span></td><td>OrderType flag and separate Subscription and Loyalty tables</td></tr>
+            <tr><td><span class="bad">Subtotal and CustomerName stored twice</span></td><td>Derived values calculated at query time; names only in Customer</td></tr>
+            <tr><td><span class="bad">Addresses duplicated</span></td><td>One Address table, linked by key</td></tr>
+            <tr><td><span class="bad">No consent record</span></td><td>ConsentRecord: one row per customer per channel, with date</td></tr>
+            <tr><td><span class="bad">Card data visible to all</span></td><td>Tokenised cards, no CVV, masked view for non-finance roles</td></tr>
+            <tr><td><span class="bad">Rules set without users</span></td><td>Five department heads as data owners of their own domain</td></tr>
+          </tbody>
+        </table>
+        </div>
+        <figcaption>From audit to requirements</figcaption>
+      </figure>
+    </article>
+
+    <article class="story-row">
+      <div class="story-text">
+        <p class="story-tag">2 of 5 · The design</p>
+        <h3>One database, two diagrams</h3>
+        <p>I gathered requirements from the five department heads (Finance, Marketing, Customer Service, Warehouse and Product) and split the model into two parts. The core keeps the daily money flow simple and fast; the supporting systems can change without touching it.</p>
+        <ul class="insights">
+          <li><b>Core transaction flow, 12 tables:</b> customers, products and orders, with Order at the centre linking Customer, Payment and Product.</li>
+          <li><b>Supporting systems, 6 tables:</b> loyalty, subscriptions, inventory, coupons and returns.</li>
+          <li>Keeping the two apart means, for example, a change to inventory reorder rules cannot break order processing.</li>
+          <li>Built on open-source MySQL with the InnoDB engine, because a start-up with no database administrator needs reliability without licence costs.</li>
+        </ul>
+        <p class="next">→ A clean diagram is only useful if the database enforces it. Step 3 sets the rules.</p>
+      </div>
+      <figure class="story-fig">
+        <div class="stack">
+          <a href="images/erd_core.png" target="_blank" rel="noopener"><img src="images/erd_core.png" alt="Entity relationship diagram: core transaction flow with 12 tables" loading="lazy"></a>
+          <a href="images/erd_supporting.png" target="_blank" rel="noopener"><img src="images/erd_supporting.png" alt="Entity relationship diagram: supporting systems for loyalty, subscription, inventory and order support" loading="lazy"></a>
+        </div>
+        <figcaption>ERDs · core flow and supporting systems</figcaption>
+      </figure>
+    </article>
+
+    <article class="story-row">
+      <div class="story-text">
+        <p class="story-tag">3 of 5 · Data integrity</p>
+        <h3>Make bad data impossible to save</h3>
+        <p>Normalising to 3NF removes duplicated facts, so each one lives in one place. Constraints then stop wrong values at the door, instead of letting them corrupt a report months later. I broke the normal-form rules in only two places, and only where the business needed history to stay true.</p>
+        <ul class="insights">
+          <li><b>1NF to 3NF:</b> each consent channel is its own row; OrderItem points to ProductID rather than copying the product name; Product points to CategoryID, not the category name.</li>
+          <li><b>Justified denormalisation:</b> OrderItem keeps the price paid at the time of sale, and Order keeps the tax and shipping actually charged, so past revenue stays correct when prices change.</li>
+          <li><b>DECIMAL, not FLOAT, for money:</b> 1,000 orders of £29.99 must sum to exactly £29,990.00.</li>
+          <li><b>ENUM for statuses:</b> a typo such as "Payed" is rejected instead of silently creating a new status in reports.</li>
+          <li><b>Foreign-key rules chosen per case:</b> RESTRICT protects history, CASCADE cleans up bundle items, SET NULL keeps orders when an expired coupon is deleted.</li>
+        </ul>
+        <p class="next">→ With trustworthy data in place, the database can start answering business questions.</p>
+      </div>
+      <figure class="story-fig">
+<pre><span class="c">-- Money stored exactly, never as floating point</span>
+UnitPrice  <span class="k">DECIMAL</span>(10,2) <span class="k">CHECK</span> (UnitPrice &gt; 0)
+
+<span class="c">-- Only valid statuses can be saved</span>
+OrderStatus <span class="k">ENUM</span>('Pending','Paid','Shipped','Cancelled')
+
+<span class="c">-- A bundle must be cheaper than its parts</span>
+<span class="k">CHECK</span> (ComboPrice &lt; StandardPrice)
+
+<span class="c">-- An order line is a product OR a bundle, never both</span>
+<span class="k">CHECK</span> ((ProductID <span class="k">IS NOT NULL AND</span> ComboID <span class="k">IS NULL</span>)
+    <span class="k">OR</span> (ProductID <span class="k">IS NULL AND</span> ComboID <span class="k">IS NOT NULL</span>))
+
+<span class="c">-- Card expiry must be a real month</span>
+<span class="k">CHECK</span> (CardExpiryMonth <span class="k">BETWEEN</span> 1 <span class="k">AND</span> 12)</pre>
+        <figcaption>Business rules enforced in the schema</figcaption>
+      </figure>
+    </article>
+
+    <article class="story-row">
+      <div class="story-text">
+        <p class="story-tag">4 of 5 · SQL analytics</p>
+        <h3>Nine questions each department actually asks</h3>
+        <p>Each query was written for one department head and one decision. They use CTEs, window functions, subqueries and conditional aggregation, and every output is saved as a CSV in the repository. The data is synthetic, so the findings show what the queries can do rather than facts about a real company.</p>
+        <ul class="insights">
+          <li><b>Product:</b> the Premium Grooming Box earned £3,080 from 44 sales, five times more than any other bundle.</li>
+          <li><b>Warehouse:</b> 43 of 70 products have over 20 units in stock but no sales in 30 days, candidates for promotion or lower reordering.</li>
+          <li><b>Marketing:</b> 8 customers are high churn risk (60+ days since last order) and 11 medium risk; the top Silver customer out-spends the top Gold one, a sign the tier rules need review.</li>
+          <li><b>Finance:</b> only the August and September 2024 subscription cohorts still keep subscribers (83%), so the "churn cliff" sits in the first few months.</li>
+        </ul>
+        <p class="next">→ Useful data is also sensitive data. Step 5 controls who can see it, and proves the controls work.</p>
+      </div>
+      <figure class="story-fig">
+        <div class="scroll">
+        <table>
+          <thead><tr><th>#</th><th>Question</th><th>Technique</th><th>For</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>Top 5 spenders in each loyalty tier</td><td>CTE + DENSE_RANK()</td><td>Marketing</td></tr>
+            <tr><td>2</td><td>Monthly revenue by product, bundle and subscription</td><td>Conditional aggregation</td><td>Management</td></tr>
+            <tr><td>3</td><td>High stock, no sales in 30 days</td><td>NOT EXISTS subquery</td><td>Warehouse</td></tr>
+            <tr><td>4</td><td>Bundles earning over £200</td><td>GROUP BY + HAVING</td><td>Product</td></tr>
+            <tr><td>5</td><td>Late deliveries by zone</td><td>DATEDIFF()</td><td>Customer Service</td></tr>
+            <tr><td>6</td><td>Customers at risk of churning</td><td>CTE + recency bands</td><td>Marketing</td></tr>
+            <tr><td>7</td><td>Highest-margin products</td><td>Margin calculation</td><td>Finance</td></tr>
+            <tr><td>8</td><td>Orders 50% above average value</td><td>Scalar subquery</td><td>Marketing</td></tr>
+            <tr><td>9</td><td>Subscription cohort retention</td><td>Cohort grouping + COALESCE</td><td>Finance</td></tr>
+          </tbody>
+        </table>
+        </div>
+        <figcaption>Nine queries, one per decision</figcaption>
+      </figure>
+    </article>
+
+    <article class="story-row">
+      <div class="story-text">
+        <p class="story-tag">5 of 5 · Security and testing</p>
+        <h3>Each person sees only what their job needs</h3>
+        <p>Each department head has their own MySQL account, granted only the tables their job needs. Where a role needs a table but not all of it, a view hides the sensitive columns. I then tested every control, so the security model is shown working, not just described.</p>
+        <ul class="insights">
+          <li><b>Masked card data:</b> <code>CustomerPaymentMasked</code> shows only the last four digits and hides the card token.</li>
+          <li><b>Masked cost prices:</b> <code>ProductPublic</code> hides cost prices from Marketing, Customer Service and Warehouse, so margins cannot leak.</li>
+          <li><b>Six tests passed:</b> auto-increment, cascade delete, foreign-key enforcement, payment masking, role separation, and historical price preservation after a price change.</li>
+          <li><b>Indexes checked with EXPLAIN ANALYZE:</b> a composite index on <code>Order(CustomerID, OrderDate)</code> replaced a full table scan with an index lookup.</li>
+          <li><b>Every script runs automatically</b> on a fresh MySQL 8.0 database through GitHub Actions on each push.</li>
+        </ul>
+      </div>
+      <figure class="story-fig">
+        <div class="scroll">
+        <table>
+          <thead><tr><th>Role</th><th>Payment</th><th>Product</th><th>Customer</th><th>Orders</th></tr></thead>
+          <tbody>
+            <tr><td>Finance Head</td><td class="yes">Full</td><td class="yes">Full</td><td>Read</td><td>Read</td></tr>
+            <tr><td>Marketing Head</td><td class="mask">Masked</td><td class="mask">Masked</td><td>Read</td><td>Read</td></tr>
+            <tr><td>Customer Service</td><td class="mask">Masked</td><td class="mask">Masked</td><td>Read</td><td>Read / update</td></tr>
+            <tr><td>Warehouse Head</td><td class="no">None</td><td class="mask">Masked</td><td class="no">None</td><td>Read</td></tr>
+            <tr><td>Product Head</td><td class="no">None</td><td class="yes">Full</td><td class="no">None</td><td>Read</td></tr>
+          </tbody>
+        </table>
+        </div>
+        <a href="images/tests.png" target="_blank" rel="noopener"><img src="images/tests.png" alt="Test documentation table: six tests T1 to T6 with expected and actual results, all passed" style="display:block;width:100%;border-top:1px solid var(--line)"></a>
+        <figcaption>Access by role · test results</figcaption>
+      </figure>
+    </article>
+  </div>
+</section>
+
+<div class="wrap">
+  <section>
+    <h2>Limitations and next steps</h2>
+    <ul class="points">
+      <li><b>Built for transactions, not reporting.</b> This is an operational database, tuned to record orders correctly. Heavy reporting belongs in a separate star-schema warehouse, which I built next in my <a href="https://lucasle68-git.github.io/online-retail-bi/">Online Retail BI</a> project.</li>
+      <li><b>Synthetic, small data.</b> About 15 to 180 rows per table, generated to reflect realistic UK customers, products and order mix. Index tests therefore show changes in the execution plan rather than meaningful timings.</li>
+      <li><b>Manual workflows.</b> Data entry and access reviews are still manual. With a start-up budget, the next step is low-cost workflow automation (for example n8n) before enterprise software.</li>
+      <li><b>Governance grows with the business.</b> Core documentation (data dictionary, user notes) comes first; full data-lineage documentation is added as the company scales.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Run it yourself</h2>
+    <p class="sub">MySQL 8.0.18 or later. Run the four scripts in order.</p>
+<pre>git clone https://github.com/lucasle68-git/ecommerce-database-design.git
+cd ecommerce-database-design
+mysql -u root -p &lt; sql/01_schema_and_sample_data.sql     <span class="c"># 18 tables, constraints, sample data</span>
+mysql -u root -p &lt; sql/02_analytical_queries.sql         <span class="c"># 9 business queries</span>
+mysql -u root -p &lt; sql/03_indexing_and_performance.sql   <span class="c"># indexes + EXPLAIN ANALYZE</span>
+mysql -u root -p &lt; sql/04_security_rbac.sql              <span class="c"># users, grants, masked views</span></pre>
+  </section>
+
+  <footer>
+    Lucas Le · <a href="https://lucasle68-git.github.io/">Portfolio</a> · <a href="https://www.linkedin.com/in/lucasle68/">LinkedIn</a> · <a href="https://github.com/lucasle68-git">GitHub</a><br>
+    Built for the MGT5492 Data Management &amp; Engineering module, MSc Business Analytics, University of Glasgow. The Gentleman's Hub is a fictional business and all data is synthetic.
+  </footer>
+</div>
+</body>
+</html>
