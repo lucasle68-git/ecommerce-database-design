@@ -4,6 +4,8 @@
 ![MySQL](https://img.shields.io/badge/MySQL-8.0-4479A1?logo=mysql&logoColor=white)
 ![SQL](https://img.shields.io/badge/SQL-CTEs%20%7C%20Window%20Functions%20%7C%20RBAC-orange)
 
+**[◆ Project page](https://lucasle68-git.github.io/ecommerce-database-design/)** · 30-second read
+
 ## At a Glance
 
 | | |
